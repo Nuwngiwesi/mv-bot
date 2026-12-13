@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#170d2a">
+<title>Shaggy AI manager</title>
+<script>try{var __t=localStorage.getItem('mv.theme');if(__t&&__t!=='crystal')document.documentElement.setAttribute('data-theme',__t)}catch(e){}</script>
+<link rel="icon" href="https://files.catbox.moe/7f7r72.jpg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Noto+Sans+Sinhala:wght@400;600&display=swap">
+<style>
+:root{--ice:#f6efff;--mut:#b9a8d6;--edge:#44306a;--bgc:#170d2a;--cardc:#24163d;--btnc:#32215a;--acc:#ffb43a;--ink2:#1c1030;--ok:#4fe8b8;--bad:#ff7a94}
+html[data-theme=emerald]{--ice:#ecfff7;--mut:#9fcdbd;--edge:#1f4d45;--bgc:#07181a;--cardc:#0f2a26;--btnc:#153b36;--acc:#34d399;--ink2:#04201a}
+html[data-theme=rose]{--ice:#fff0f4;--mut:#d3a5b5;--edge:#5a2540;--bgc:#1a0a14;--cardc:#2a1020;--btnc:#3b1830;--acc:#ff6b8b;--ink2:#2a0a16}
+html[data-theme=ocean]{--ice:#eaf6ff;--mut:#9bb8d6;--edge:#1e3a5f;--bgc:#08111f;--cardc:#0f2038;--btnc:#142b4a;--acc:#38bdf8;--ink2:#04182b}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:var(--bgc);color:var(--ice);font:15px/1.6 "Sora","Noto Sans Sinhala",system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:900px;margin:0 auto;padding:22px 16px 70px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+header img{width:46px;height:46px;border-radius:13px;object-fit:cover;background:var(--acc)}
+header h1{font-size:20px;line-height:1.2}header small{color:var(--mut);display:block;font-size:12.5px}
+header .sp{flex:1}
+.card{background:var(--cardc);border:1px solid var(--edge);border-radius:14px;padding:18px;margin-bottom:14px}
+h2{font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+label{display:block;color:var(--mut);font-size:13px;margin:10px 0 5px}
+input,textarea,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--edge);background:var(--bgc);color:var(--ice);font:inherit}
+textarea{min-height:200px;resize:vertical;line-height:1.55}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;background:var(--acc);color:var(--ink2);transition:transform .1s}
+button:active{transform:scale(.97)}button:disabled{opacity:.5;cursor:wait}
+button.g{background:var(--btnc);color:var(--ice);border:1px solid var(--edge)}
+button.d{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}.row .fl{flex:1 1 200px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{background:var(--bgc);border:1px solid var(--edge);border-radius:12px;padding:10px;text-align:center}
+.tile b{display:block;font-size:21px}.tile span{color:var(--mut);font-size:12px}
+.msg{margin-top:10px;font-size:13.5px;min-height:1em}.err{color:var(--bad)}.ok{color:var(--ok)}
+.hint{color:var(--mut);font-size:12.5px;margin-top:5px}
+.sw{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--edge)}
+.sw:last-child{border:0}.sw div{flex:1}.sw small{display:block;color:var(--mut);font-size:12px}
+.sw input{width:20px;height:20px;accent-color:var(--acc);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--btnc);border:1px solid var(--edge);border-radius:99px;padding:3px 6px 3px 12px;font-size:13px}
+.chip button{padding:0 7px;background:none;color:var(--mut);font-size:16px;line-height:1.3}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:8px}
+.bars i{flex:none;background:var(--acc);border-radius:4px 4px 0 0;min-height:2px;opacity:.9}
+.bars span{flex:1;text-align:center;font-size:10px;color:var(--mut)}
+.li{display:flex;gap:10px;padding:10px 4px;border-bottom:1px solid var(--edge);cursor:pointer;align-items:center}
+.li:hover{background:var(--bgc)}.li b{font-size:14px}.li small{color:var(--mut);display:block;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62vw}
+.li .r{margin-left:auto;text-align:right;color:var(--mut);font-size:12px;flex:none}
+.bub{max-width:88%;padding:9px 12px;border-radius:14px;margin:6px 0;white-space:pre-wrap;word-wrap:break-word}
+.bub.u{background:var(--btnc);border:1px solid var(--edge);margin-right:auto;border-bottom-left-radius:4px}
+.bub.a{background:var(--acc);color:var(--ink2);margin-left:auto;border-bottom-right-radius:4px}
+.bub time{display:block;font-size:10.5px;opacity:.65;margin-top:3px}
+.tag{font-size:11px;border:1px solid var(--edge);border-radius:6px;padding:1px 6px;color:var(--mut)}
+#login{max-width:420px;margin:8vh auto 0}
+.cnt{color:var(--mut);font-size:12px;margin-left:auto}.cnt.bad{color:var(--bad)}
+#tb{position:fixed;top:12px;right:12px;width:42px;height:42px;border-radius:50%;padding:0;font-size:18px;background:var(--btnc);color:var(--ice);border:1px solid var(--edge);z-index:9}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--cardc);border:1px solid var(--acc);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.2s;z-index:10}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<button id="tb" title="Theme" aria-label="Change theme">🎨</button>
+<div class="wrap">
+<header><img src="https://files.catbox.moe/7f7r72.jpg" alt=""><div><h1>Shaggy AI manager</h1><small>"Hey Shaggy" · සිංහල AI · prompt, memory, test</small></div><div class="sp"></div><a href="/" style="color:var(--mut);font-size:13px;margin-right:48px">← Home</a></header>
+
+<!-- LOGIN -->
+<section id="login" class="card">
+  <h2>🔐 Log in</h2>
+  <div id="s1">
+    <label for="num">WhatsApp number (with country code)</label>
+    <input id="num" inputmode="numeric" autocomplete="tel" placeholder="94771234567">
+    <div class="row" style="margin-top:12px"><button id="req" class="fl">Send login key to WhatsApp</button></div>
+    <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Use admin key instead</summary><label for="adm">Admin key</label><input id="adm" type="password" autocomplete="off"><div class="row" style="margin-top:8px"><button id="admgo" class="g fl">Open with admin key</button></div></details>
+  </div>
+  <div id="s2" hidden>
+    <p class="hint" style="margin:0 0 6px">Key sent to <b id="sent"></b> on WhatsApp.</p>
+    <label for="key">8-character key</label>
+    <input id="key" autocomplete="one-time-code" placeholder="XXXX-XXXX" maxlength="9" style="letter-spacing:3px;text-transform:uppercase">
+    <div class="row" style="margin-top:12px"><button id="verify" class="fl">Open manager</button><button id="back" class="g">Back</button></div>
+  </div>
+  <div id="lmsg" class="msg"></div>
+</section>
+
+<!-- APP -->
+<main id="app" hidden>
+  <div class="card">
+    <div class="row"><div class="fl"><b id="who"></b><div class="hint" id="meta"></div></div><button id="out" class="g">Log out</button></div>
+    <div class="grid" style="margin-top:12px">
+      <div class="tile"><b id="st1">–</b><span>replies (7 days)</span></div>
+      <div class="tile"><b id="st2">–</b><span>conversations saved</span></div>
+      <div class="tile"><b id="st3">–</b><span>avg speed</span></div>
+      <div class="tile"><b id="st4">–</b><span>failed (7 days)</span></div>
+    </div>
+    <div class="bars" id="bars"></div>
+  </div>
+
+  <div class="card">
+    <h2>🧠 AI persona prompt <span class="cnt" id="pc"></span></h2>
+    <textarea id="prompt" spellcheck="false"></textarea>
+    <div class="hint">Placeholders: <code>{name}</code> user's name · <code>{bot}</code> bot name · <code>{date}</code> <code>{time}</code> Sri Lanka time. Reply language is whatever this prompt says. Default is 100% Sinhala script, natural 2026 spoken style.</div>
+    <div class="row" style="margin-top:10px"><button id="save">💾 Save everything</button><button id="defp" class="g">Restore default prompt</button></div>
+    <div id="smsg" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🎯 Who triggers the AI</h2>
+    <label for="trin">Trigger phrases (press Enter to add)</label>
+    <input id="trin" placeholder="hey shaggy  /  හේ ශැගී">
+    <div class="chips" id="chips"></div>
+    <div class="sw"><div>AI enabled<small>Master switch for this number</small></div><input type="checkbox" id="enabled"></div>
+    <div class="sw"><div>Any message containing "shaggy"<small>Not only the phrases above</small></div><input type="checkbox" id="anyMention"></div>
+    <div class="sw"><div>Follow-ups by reply<small>Replying to an AI message continues the chat, no trigger needed</small></div><input type="checkbox" id="followUps"></div>
+    <div class="sw"><div>Work in groups</div><input type="checkbox" id="groups"></div>
+    <div class="sw"><div>Work in private chats</div><input type="checkbox" id="inbox"></div>
+    <div class="sw"><div>Private chats: answer every message<small>No trigger needed (non-command text)</small></div><input type="checkbox" id="inboxAlways"></div>
+    <div class="sw"><div>Show "typing…"</div><input type="checkbox" id="typing"></div>
+    <div class="sw"><div>Force Sinhala<small>Asks once more if the answer comes back in English</small></div><input type="checkbox" id="forceSinhala"></div>
+  </div>
+
+  <div class="card">
+    <h2>⚙️ Memory & limits</h2>
+    <div class="pair">
+      <div><label for="historyTurns">Remembered exchanges (0-20)</label><input id="historyTurns" type="number" min="0" max="20"></div>
+      <div><label for="memoryDays">Forget after (days)</label><input id="memoryDays" type="number" min="1" max="90"></div>
+      <div><label for="maxReplyChars">Max reply length (chars)</label><input id="maxReplyChars" type="number" min="100" max="2000"></div>
+      <div><label for="cooldownSec">Cooldown per person (sec)</label><input id="cooldownSec" type="number" min="0" max="120"></div>
+      <div><label for="method">Request method</label><select id="method"><option value="auto">auto (POST, fallback GET)</option><option value="post">POST only</option><option value="get">GET only</option></select></div>
+    </div>
+    <label for="errorReply">Message when the AI fails (empty = stay silent)</label>
+    <input id="errorReply" maxlength="200">
+    <label for="endpoint">Custom API endpoint (optional, empty = Shaggy API)</label>
+    <input id="endpoint" placeholder="https://…" autocomplete="off">
+    <div class="hint" id="trans"></div>
+  </div>
+
+  <div class="card">
+    <h2>🧪 Test console</h2>
+    <div class="hint" style="margin:0 0 8px">Uses the prompt currently in the editor (even unsaved). Nothing is stored in memory.</div>
+    <div class="row"><input class="fl" id="tmsg" placeholder="කොහොමද මචං?" maxlength="500"><button id="tgo">Send</button></div>
+    <div id="tout" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h2>💬 Saved conversations <span class="cnt" id="ccount"></span></h2>
+    <div class="row"><input class="fl" id="q" placeholder="Search name / number"><button id="qgo" class="g">Search</button><button id="clr" class="d">Delete all</button></div>
+    <div id="list" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:10px"><button id="more" class="g" hidden>Load more</button></div>
+  </div>
+
+  <div class="card" id="view" hidden>
+    <div class="row"><h2 class="fl" id="vt" style="margin:0"></h2><button id="vdel" class="d">Delete</button><button id="vx" class="g">Close</button></div>
+    <div id="vb" style="margin-top:10px"></div>
+  </div>
+</main>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i)};
+var S={n:'',tok:'',adm:'',cfg:null,def:null,page:0,key:''};
+var FIELDS={bool:['enabled','anyMention','followUps','groups','inbox','inboxAlways','typing','forceSinhala'],num:['historyTurns','memoryDays','maxReplyChars','cooldownSec'],txt:['method','errorReply','endpoint']};
+function save(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}function load(k){try{return sessionStorage.getItem(k)||''}catch(e){return ''}}
+function toast(t){var e=$('toast');e.textContent=t;e.className='on';clearTimeout(toast.t);toast.t=setTimeout(function(){e.className=''},2200)}
+function say(id,t,c){var e=$(id);e.textContent=t||'';e.className='msg '+(c||'')}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function api(m,u,b){
+  var h={'Content-Type':'application/json'};if(S.tok)h['x-session-token']=S.tok;if(S.adm)h['x-admin-key']=S.adm;
+  var o={method:m,headers:h};
+  if(m==='GET'){u+=(u.indexOf('?')<0?'?':'&')+'number='+S.n}else{b=b||{};b.number=S.n;o.body=JSON.stringify(b)}
+  return fetch(u,o).then(function(r){return r.json().catch(function(){return{}}).then(function(d){
+    if(r.status===401&&S.n&&$('app').hidden===false){logout('Session expired, log in again.')}
+    return{ok:r.ok,d:d}})});
+}
+/* theme */
+var TH=['amber','emerald','rose','ocean'];
+$('tb').onclick=function(){var c=document.documentElement.getAttribute('data-theme')||'amber';if(c==='crystal')c='amber';var n=TH[(TH.indexOf(c)+1)%TH.length];
+  if(n==='amber')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',n);try{localStorage.setItem('mv.theme',n)}catch(e){}};
+/* login */
+function step(n){$('s1').hidden=n!==1;$('s2').hidden=n!==2;say('lmsg','')}
+$('req').onclick=function(){
+  var n=$('num').value.replace(/\D/g,'');if(n.length<9)return say('lmsg','Enter a valid number with country code.','err');
+  S.n=n;var b=this;b.disabled=true;
+  api('POST','/code/login/request',{}).then(function(x){b.disabled=false;
+    if(!x.ok)return say('lmsg',x.d.error||'Failed.','err');$('sent').textContent='+'+n;step(2);$('key').focus()
+  }).catch(function(){b.disabled=false;say('lmsg','Could not reach the server.','err')});
+};
+$('key').oninput=function(){var v=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);this.value=v.length>4?v.slice(0,4)+'-'+v.slice(4):v};
+$('back').onclick=function(){step(1)};
+$('verify').onclick=function(){
+  var k=$('key').value;if(k.replace(/\W/g,'').length<8)return say('lmsg','Enter the 8-character key.','err');
+  var b=this;b.disabled=true;
+  api('POST','/code/login/verify',{key:k}).then(function(x){b.disabled=false;
+    if(!x.ok)return say('lmsg',x.d.error||'Failed.','err');S.tok=x.d.token;S.adm='';save('ai.n',S.n);save('ai.t',S.tok);enter()
+  }).catch(function(){b.disabled=false;say('lmsg','Could not reach the server.','err')});
+};
+$('admgo').onclick=function(){var n=$('num').value.replace(/\D/g,''),k=$('adm').value;if(n.length<9||!k)return say('lmsg','Enter your number above and the admin key.','err');S.n=n;S.adm=k;S.tok='';enter()};
+$('out').onclick=function(){logout('')};
+function logout(m){S.tok=S.adm='';save('ai.t','');$('app').hidden=true;$('login').hidden=false;step(1);say('lmsg',m,m?'err':'')}
+/* app */
+function enter(){
+  api('GET','/code/ai/config').then(function(x){
+    if(!x.ok){S.tok=S.adm='';$('login').hidden=false;$('app').hidden=true;return say('lmsg',x.d.error||'Failed.','err')}
+    $('login').hidden=true;$('app').hidden=false;fill(x.d);loadChats(true)
+  }).catch(function(){say('lmsg','Could not reach the server.','err')});
+}
+function fill(d){
+  S.cfg=d.config;S.def=d.defaults;var c=d.config;
+  $('who').textContent='+'+S.n;
+  $('meta').textContent=(d.online?'🟢 bot online':'🔴 bot offline')+' · storage: '+d.storage+(d.switchOn?'':' · ⚠ "Shaggy AI replies" switch is OFF in /setting');
+  $('trans').textContent='Transport learnt: '+d.transport+(d.storage==='file'?' · MONGO_URI not set: memory is kept in local files':'');
+  $('prompt').value=c.prompt;cnt();
+  FIELDS.bool.forEach(function(k){$(k).checked=!!c[k]});
+  FIELDS.num.concat(FIELDS.txt).forEach(function(k){$(k).value=c[k]});
+  chips();
+  var s=d.stats;$('st1').textContent=s.replies7d;$('st2').textContent=s.chats;$('st3').textContent=s.avgMs?(s.avgMs/1000).toFixed(1)+'s':'–';$('st4').textContent=s.fails7d;
+  var mx=Math.max.apply(null,s.series.map(function(r){return r.replies}).concat([1]));
+  $('bars').innerHTML=s.series.map(function(r){return '<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><i title="'+esc(r.d)+': '+r.replies+'" style="height:'+Math.max(3,r.replies/mx*100)+'%"></i><span>'+esc(r.d.slice(5))+'</span></div>'}).join('');
+}
+function cnt(){var n=$('prompt').value.length,e=$('pc');e.textContent=n+' / 4000';e.className='cnt'+(n>4000?' bad':'')}
+$('prompt').oninput=cnt;
+function chips(){
+  $('chips').innerHTML=S.cfg.triggers.map(function(t,i){return '<span class="chip">'+esc(t)+'<button data-i="'+i+'" aria-label="Remove">×</button></span>'}).join('')||'<span class="hint">No phrases yet</span>';
+  Array.prototype.forEach.call($('chips').querySelectorAll('button'),function(b){b.onclick=function(){S.cfg.triggers.splice(+b.dataset.i,1);chips()}});
+}
+$('trin').onkeydown=function(e){if(e.key!=='Enter')return;e.preventDefault();var v=this.value.trim().toLowerCase();if(v.length<2)return;if(S.cfg.triggers.indexOf(v)<0&&S.cfg.triggers.length<30)S.cfg.triggers.push(v);this.value='';chips()};
+function collect(){
+  var c={prompt:$('prompt').value,triggers:S.cfg.triggers};
+  FIELDS.bool.forEach(function(k){c[k]=$(k).checked});
+  FIELDS.num.forEach(function(k){c[k]=parseInt($(k).value,10)});
+  FIELDS.txt.forEach(function(k){c[k]=$(k).value});
+  return c;
+}
+$('save').onclick=function(){
+  if($('prompt').value.length>4000)return say('smsg','Prompt is too long (max 4000).','err');
+  var b=this;b.disabled=true;
+  api('POST','/code/ai/config',{config:collect()}).then(function(x){b.disabled=false;
+    if(!x.ok)return say('smsg',x.d.error||'Failed.','err');S.cfg=x.d.config;
+    $('prompt').value=x.d.config.prompt;cnt();FIELDS.num.concat(FIELDS.txt).forEach(function(k){$(k).value=x.d.config[k]});chips();say('smsg','Saved ✓ — live immediately.','ok');toast('Saved ✓')
+  }).catch(function(){b.disabled=false;say('smsg','Could not reach the server.','err')});
+};
+$('defp').onclick=function(){if(S.def){$('prompt').value=S.def.prompt;cnt();say('smsg','Default prompt loaded — press Save to apply.','')}};
+$('tgo').onclick=test;$('tmsg').onkeydown=function(e){if(e.key==='Enter')test()};
+function test(){
+  var m=$('tmsg').value.trim();if(!m)return;var b=$('tgo');b.disabled=true;$('tout').innerHTML='<div class="bub u">'+esc(m)+'</div><div class="hint">Thinking…</div>';
+  api('POST','/code/ai/test',{message:m,prompt:$('prompt').value}).then(function(x){b.disabled=false;
+    if(!x.ok){$('tout').innerHTML='<div class="bub u">'+esc(m)+'</div><div class="msg err">'+esc(x.d.error||'Failed.')+'</div>';return}
+    var d=x.d;$('tout').innerHTML='<div class="bub u">'+esc(m)+'</div><div class="bub a">'+esc(d.reply)+'</div><div class="hint">'+(d.ms/1000).toFixed(1)+'s · '+esc(d.transport)+' · '+d.encodedLength+' chars on the wire'+(d.trimmedSystem?' · ⚠ prompt was shortened for GET':'')+'</div>'
+  }).catch(function(){b.disabled=false;$('tout').innerHTML='<div class="msg err">Could not reach the server.</div>'});
+}
+/* conversations */
+function loadChats(reset){
+  if(reset){S.page=0;$('list').innerHTML=''}
+  api('GET','/code/ai/chats?page='+S.page+'&q='+encodeURIComponent($('q').value.trim())).then(function(x){
+    if(!x.ok)return;var d=x.d;$('ccount').textContent=d.total+' total';
+    if(reset&&!d.rows.length)$('list').innerHTML='<div class="hint" style="padding:10px 0">No conversations yet. Say "Hey Shaggy" in WhatsApp 🙂</div>';
+    $('list').insertAdjacentHTML('beforeend',d.rows.map(function(r){
+      return '<div class="li" tabindex="0" data-k="'+esc(r.key)+'"><div><b>'+esc(r.name||'+'+r.user)+'</b> <span class="tag">'+(r.group?'group':'private')+'</span><small>'+esc(r.last)+'</small></div><div class="r">'+r.turns+' msgs<br>'+esc(new Date(r.updatedAt).toLocaleString())+'</div></div>'}).join(''));
+    $('more').hidden=(S.page+1)*30>=d.total;
+    Array.prototype.forEach.call($('list').querySelectorAll('.li'),function(e){e.onclick=function(){openChat(e.dataset.k)};e.onkeydown=function(ev){if(ev.key==='Enter')openChat(e.dataset.k)}});
+  });
+}
+$('qgo').onclick=function(){loadChats(true)};$('q').onkeydown=function(e){if(e.key==='Enter')loadChats(true)};
+$('more').onclick=function(){S.page++;loadChats(false)};
+function openChat(k){
+  api('GET','/code/ai/chat?key='+encodeURIComponent(k)).then(function(x){
+    if(!x.ok)return toast(x.d.error||'Failed');S.key=k;var d=x.d;
+    $('vt').textContent=(d.name||'+'+d.user)+(d.group?' · group':'');
+    $('vb').innerHTML=d.msgs.map(function(m){return '<div class="bub '+(m.r==='u'?'u':'a')+'">'+esc(m.t)+'<time>'+esc(new Date(m.ts).toLocaleString())+'</time></div>'}).join('');
+    $('view').hidden=false;$('view').scrollIntoView({behavior:'smooth',block:'start'});
+  });
+}
+$('vx').onclick=function(){$('view').hidden=true};
+$('vdel').onclick=function(){if(!confirm('Delete this conversation memory?'))return;api('POST','/code/ai/chat/delete',{key:S.key}).then(function(){$('view').hidden=true;toast('Deleted');loadChats(true)})};
+$('clr').onclick=function(){if(!confirm('Delete ALL saved conversations for this number?'))return;api('POST','/code/ai/clear',{}).then(function(x){toast((x.d.deleted||0)+' deleted');$('view').hidden=true;loadChats(true)})};
+/* resume */
+(function(){var n=load('ai.n'),t=load('ai.t');if(n&&t){S.n=n;S.tok=t;$('num').value=n;enter()}})();
+})();
+</script>
+</body>
+</html>
