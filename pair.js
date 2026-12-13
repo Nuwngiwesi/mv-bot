@@ -13,6 +13,8 @@ import axios from 'axios';
 import pino from 'pino';
 import dotenv from 'dotenv';
 import { handleSocial } from './social.js';
+import { handleExtras, autoReplyFor } from './extras.js';
+import { createAi, mountAiRoutes, memoryKey } from './ai.js';
 
 dotenv.config();
 
@@ -379,6 +381,7 @@ const SETTING_DEFS = [
   { key: 'STATUS_LIKE', cmd: 'autolike', group: 'Status', label: 'Auto Status Like', desc: 'React to statuses with a random emoji', def: true },
   { key: 'WELCOME', cmd: 'welcome', group: 'Groups', label: 'Welcome / Goodbye', desc: 'Greet members who join or leave a group', def: false },
   { key: 'AUTO_READ', cmd: 'autoread', group: 'Chat', label: 'Auto Read', desc: 'Mark incoming messages as read (blue ticks)', def: false },
+  { key: 'AUTO_REPLY', cmd: 'autoreply', group: 'Chat', label: 'Keyword auto replies', desc: 'Answer saved keywords (.adauto)', def: true },
   { key: 'SHAGGY_AI', cmd: 'shaggyai', group: 'Chat', label: 'Shaggy AI replies', desc: 'Reply in Sinhala when someone says "shaggy"', def: true },
   { key: 'AUTO_REACT', cmd: 'autoreact', group: 'Chat', label: 'Auto React', desc: 'React to incoming messages with a random emoji', def: false },
   { key: 'AUTO_TYPING', cmd: 'autotyping', group: 'Chat', label: 'Fake Typing', desc: 'Show "typing…" while a command runs', def: false, warn: 'Makes the number look online' },
@@ -410,6 +413,7 @@ const DEFAULT_SETTINGS = {
   ...Object.fromEntries(SETTING_DEFS.map(d => [d.key, d.def])),
   ...Object.fromEntries(TEXT_DEFS.map(d => [d.key, d.def])),
   MOVIE_GROUP: '', MOVIE_GROUP_NAME: '',
+  AUTO_REPLIES: {},
 };
 const botName = ctx => ctx?.settings?.BOT_NAME || BOT_NAME;
 const foot = ctx => `\n\n> ${ctx?.settings?.FOOTER || `${botName(ctx)} • DEV BY ${DEV}`}`;
@@ -436,7 +440,7 @@ const sessionDir = n => path.join(SESS_DIR, `session_${n}`);
 
 // ---------- 🍃 MongoDB (optional): settings survive Heroku / Render restarts ----------
 const MONGO_URI = process.env.MONGO_URI || '';
-let mongoCol = null, authCol = null;
+let mongoCol = null, authCol = null, mongoDb = null;
 async function initMongo() {
   if (!MONGO_URI) { console.log('ℹ️ MONGO_URI not set - settings are saved in local files only'); return; }
   try {
@@ -444,12 +448,14 @@ async function initMongo() {
     const client = new MongoClient(MONGO_URI, { serverSelectionTimeoutMS: 8000 });
     await client.connect();
     const db = client.db(process.env.MONGO_DB || 'shaggy_bot');
+    mongoDb = db;
     mongoCol = db.collection('settings');
     authCol = db.collection('auth');
     console.log('🍃 MongoDB connected - settings are saved in the database');
   } catch (e) { console.error('⚠️ MongoDB connect failed, using local files:', e?.message); }
 }
 await initMongo();
+const ai = createAi({ getDb: () => mongoDb, web, apiBase: SHAGGY_PROXY, apiKey: SHAGGY_KEY, dataDir: path.join(process.cwd(), 'data', 'ai') });
 
 // ---------- 🔐 WhatsApp login (session) backup in MongoDB ----------
 // Render / Heroku / Koyeb wipe the disk on every redeploy -> without this every paired number gets logged out.
@@ -514,6 +520,8 @@ async function loadSettings(n) {
   }
   if (!saved) { try { saved = await fs.readJson(path.join(sessionDir(n), 'bot-settings.json')); } catch { /* first run */ } }
   const settings = { ...DEFAULT_SETTINGS, ...(saved || {}) };
+  if (!settings.AUTO_REPLIES || typeof settings.AUTO_REPLIES !== 'object') settings.AUTO_REPLIES = {};
+  else if (settings.AUTO_REPLIES === DEFAULT_SETTINGS.AUTO_REPLIES) settings.AUTO_REPLIES = {};
   if (mongoCol && saved && !fromDb) saveSettings(n, settings);   // migrate old file settings into the database
   return settings;
 }
@@ -602,6 +610,12 @@ const MENU_CATS = [
   { icon: '📡', name: 'Status & Chat', sub: 'auto view · like · react', build: ctx => mBox('📡 *STATUS & CHAT*', [...mState(ctx, ['Status', 'Chat']), '', `💡 _Status emojis: ${PREFIX}setting → Text & Branding_`]) },
   { icon: '🧰', name: 'Tools', sub: 'alive · ping · react · panel', build: ctx => mBox('🧰 *TOOLS*', [
     mCmd('menu', 'This menu'), mCmd('shaggy …', 'Say "shaggy" + anything: Sinhala AI reply'), mCmd('pair <number>', 'Get a pairing code (link another number)'), mCmd('alive  /  ping', 'Speed + uptime'), mCmd('react <channel url> <emojis>', 'Channel reactions (owner)'), mCmd('panel', 'Get a web panel login key (owner)'),
+  ]) },
+  { icon: '🧩', name: 'Extras', sub: 'ai · sticker · qr · calc · tools', build: ctx => mBox('🧩 *EXTRAS*', [
+    mCmd('ai <question>', 'Ask the AI (Sinhala when you say "Hey Shaggy …")'), mCmd('sticker  /  toimg', 'Reply to an image / sticker'), mCmd('qr <text>  /  short <url>', 'QR code · short link'), mCmd('calc <sum>  /  weather <city>', 'Calculator · weather'),
+    mCmd('ytmp3 / ytmp4 / yts', 'YouTube audio · video · search'), mCmd('tt2 / ttsearch', 'TikTok'), mCmd('gdl <drive link>', 'Google Drive download'),
+    mCmd('jid / owner / groupinfo / tagall', 'Chat tools (tagall: admins)'), mCmd('adauto key|reply', 'Keyword auto replies (owner)'), mCmd('set', 'Quick settings (owner)'), mCmd('restart / reset / stop', 'Bot control (owner)'),
+    `🧠 *AI manager:* ${PUBLIC_URL ? `${PUBLIC_URL}/ai` : '/ai'}`,
   ]) },
   { icon: '⚙️', name: 'Settings', sub: 'number menu · web panel', build: ctx => mBox('⚙️ *SETTINGS (owner)*', [
     mCmd('setting', 'Number-reply menu: switches + bot name, footers, caption'), '', ...mState(ctx, ['Mode']), '',
@@ -2350,6 +2364,49 @@ async function handleBook(ctx, chat, msg, w, idx) {
 // ------------------------------------------------------------
 //  Message router
 // ------------------------------------------------------------
+// ---------- 🧠 Hey Shaggy AI ----------
+async function handleShaggyAi(ctx, chat, msg, p, sender) {
+  const sock = ctx.sock;
+  const ids = (ctx.aiMsgs ||= new Set());
+  if (ids.has(msg.key.id)) return false;                               // our own AI message: never answer it
+  const isGroup = chat.endsWith('@g.us');
+  const selfChat = numOf(chat) === ctx.number;
+  if (msg.key.fromMe && !selfChat) return false;
+  let cfg;
+  try { cfg = await ai.getConfig(ctx.number); } catch { return false; }
+  if (!cfg.enabled || (isGroup ? !cfg.groups : !cfg.inbox)) return false;
+  const follow = cfg.followUps && p.stanzaId && ids.has(p.stanzaId);
+  const triggered = ai.matches(cfg, p.text);
+  const always = cfg.inboxAlways && !isGroup && !msg.key.fromMe;
+  if (!triggered && !follow && !always) return false;
+  const text = p.text.trim().slice(0, 600);
+  if (!text) return false;
+
+  const last = (ctx.aiLast ||= new Map());
+  const who = `${chat}|${sender}`;
+  if (Date.now() - (last.get(who) || 0) < cfg.cooldownSec * 1000) return true;
+  if (ctx.aiBusy?.has(who)) return true;
+  last.set(who, Date.now());
+  if (last.size > 500) last.delete(last.keys().next().value);
+  (ctx.aiBusy ||= new Set()).add(who);
+  try {
+    if (cfg.typing) sock.sendPresenceUpdate('composing', chat).catch(() => {});
+    const r = await ai.respond({
+      number: ctx.number, key: memoryKey(ctx.number, chat, numOf(sender)), chat, user: numOf(sender), name: msg.pushName || '',
+      group: isGroup, text, botName: botName(ctx), cfg,
+    });
+    const sent = await sock.sendMessage(chat, { text: r.reply }, { quoted: msg });
+    if (sent?.key?.id) { ids.add(sent.key.id); if (ids.size > 600) ids.delete(ids.values().next().value); }
+  } catch (e) {
+    console.error('Shaggy AI error:', e?.message);
+    if (cfg.errorReply) { try { const s2 = await sock.sendMessage(chat, { text: cfg.errorReply }, { quoted: msg }); if (s2?.key?.id) ids.add(s2.key.id); } catch { /* ignore */ } }
+  } finally {
+    ctx.aiBusy.delete(who);
+    sock.sendPresenceUpdate('paused', chat).catch(() => {});
+  }
+  return true;
+}
+
 async function onMessage(ctx, msg, type) {
   if (!msg.message) return;
   const { sock } = ctx;
@@ -2410,27 +2467,22 @@ async function onMessage(ctx, msg, type) {
     }
   }
 
-  // ----- 🧠 SHAGGY MENTION -> 100% Sinhala AI reply -----
-  if (p.text && !p.text.startsWith(PREFIX) && /shaggy/i.test(p.text) && !msg.key.fromMe && ctx.settings.SHAGGY_AI !== false) {
-    const last = (ctx.aiLast ||= new Map());
-    if (Date.now() - (last.get(chat) || 0) > 6000) {                // 6s per chat: no spam loops
-      last.set(chat, Date.now());
-      if (last.size > 300) last.delete(last.keys().next().value);
-      try {
-        const userMsg = p.text.trim().slice(0, 500);
-        const prompt = `ඔබ "SHAGGY" නම් සුහදශීලී ශ්‍රී ලාංකික WhatsApp සහායකයා. ඔබ නිරන්තරයෙන්ම පිළිතුරු දිය යුත්තේ 100% පිරිසිදු සිංහල භාෂාවෙන් පමණි (සිංහල අකුරු). කිසිම විටෙක ඉංග්‍රීසි, දෙමළ හෝ වෙනත් භාෂාවකින් පිළිතුරු දෙන්න එපා. කෙටියෙන්, සුහදශීලීව, ප්‍රයෝජනවත් ලෙස පිළිතුරු දෙන්න. පරිශීලකයාගේ පණිවිඩය: "${userMsg}"`;
-        const aiRes = await web.get(`${SHAGGY_PROXY}/v1/ai/chat`, { params: { q: prompt, api_key: SHAGGY_KEY }, timeout: 30000 });
-        const aiReply = aiRes.data?.result?.result || aiRes.data?.result;
-        if (aiReply && typeof aiReply === 'string') {
-          await sock.sendMessage(chat, { text: aiReply }, { quoted: msg });
-          console.log(`🧠 Shaggy AI replied in ${numOf(chat)}`);
-        }
-      } catch (aiErr) {
-        console.error('Shaggy AI listener error:', aiErr.message);
+  // ----- 💬 keyword auto replies (.adauto) -----
+  if (p.text && !p.text.startsWith(PREFIX) && !msg.key.fromMe && ctx.settings.AUTO_REPLY !== false) {
+    const hit = autoReplyFor(ctx, p.text);
+    if (hit) {
+      const last = (ctx.arLast ||= new Map());
+      if (Date.now() - (last.get(chat) || 0) > 3000) {
+        last.set(chat, Date.now());
+        if (last.size > 300) last.delete(last.keys().next().value);
+        try { await sock.sendMessage(chat, { text: hit }, { quoted: msg }); } catch { /* ignore */ }
+        return;
       }
     }
-    return;
   }
+
+  // ----- 🧠 "Hey Shaggy" -> natural Sinhala AI (managed from /ai) -----
+  if (p.text && !p.text.startsWith(PREFIX) && ctx.settings.SHAGGY_AI !== false && await handleShaggyAi(ctx, chat, msg, p, sender)) return;
 
   // ----- commands -----
   if (!p.text.startsWith(PREFIX)) return;
@@ -2444,6 +2496,11 @@ async function onMessage(ctx, msg, type) {
 
   const reply = c => sock.sendMessage(chat, c, { quoted: msg });
   fakePresence(ctx, chat);
+
+  if (await handleExtras({
+    ctx, chat, msg, cmd, args, isOwner, sender, p, web, fs, path, PREFIX, DEV, SHAGGY_PROXY, SHAGGY_KEY, botName, logoContent, numOf, clip, fmtUptime,
+    groupMeta, idsOf, formatMessage, unwrap, downloadMediaMessage, logger, sessions, sessionDir, deleteSessionBackup, saveSettings, downloadToServer, dlSem, OWNER_ENV,
+  })) return;
 
   if (['setting', 'settings'].includes(cmd)) {
     if (!isOwner) return reply({ text: `🔒 Owner only command.${foot(ctx)}` });
@@ -2544,14 +2601,14 @@ async function onMessage(ctx, msg, type) {
     if (ctx.settings.DL_LITE === false) return reply({ text: `🚫 .lite owner disable karala thiyenne.${foot(ctx)}` });
     return cmdLite(ctx, chat, msg, args.join(' '));
   }
-  if (['tt', 'tiktok', 'tts', 'fb', 'facebook'].includes(cmd)) return handleSocial(sock, chat, msg, cmd, args.join(' ').trim(), foot(ctx));
+  if (['tt', 'tiktok', 'tts', 'fb', 'fbdl', 'facebook'].includes(cmd)) return handleSocial(sock, chat, msg, cmd, args.join(' ').trim(), foot(ctx));
   if (cmd === 'pair') return cmdPair(ctx, chat, msg, args, isOwner, sender);
   if (cmd === 'book') {
     if (ctx.settings.DL_BOOK === false) return reply({ text: `🚫 .book owner disable karala thiyenne.${foot(ctx)}` });
     return cmdBook(ctx, chat, msg, args.join(' '));
   }
 
-  if (cmd === 'vv') {
+  if (cmd === 'vv' || cmd === 'viewonce') {
     if (!isOwner) return reply({ text: `🔒 Owner only command.${foot(ctx)}` });
     return cmdVV(ctx, chat, msg, p);
   }
@@ -3345,3 +3402,5 @@ router.get('/connected', (req, res) => {
 
 export { botCount };
 export default router;
+
+mountAiRoutes(router, { guard: adminGuard, sessions, ai, botName });
